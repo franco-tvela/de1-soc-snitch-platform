@@ -17,15 +17,15 @@ around it, the firmware, the Linux driver and the ARM-side programs, including t
 
 ## Running the Demo
 
-1. **Power on.** The board loads the FPGA image from the SD card, boots
+1. Power on. The board loads the FPGA image from the SD card, boots
    Linux, loads the accelerator's driver and opens the LXDE desktop on the
    monitor.
-2. **Open the demo.** Double-click the **snitch-digits** icon on the
+2. Open the demo. Double-click the **snitch-digits** icon on the
    desktop.
-3. **Draw a digit** from 0 to 9 in the box on the left, holding the left
+3. Draw a digit from 0 to 9 in the box on the left, holding the left
    mouse button. When you let go, the ARM and the Snitch cluster each
    classify it with the same neural network (an MNIST MLP).
-4. **Read the result.**
+4. Read the result.
    - The two cards on the right show each answer and how long it took:
      the ARM Cortex-A9 at 925 MHz running plain C, and the Snitch cluster
      at 18 MHz, reached through `/dev/snitch_job` with 200 jobs per digit.
@@ -39,10 +39,6 @@ around it, the firmware, the Linux driver and the ARM-side programs, including t
      the cluster, compute on the cluster, and software on the ARM. Compute
      is only a small share: moving the data costs more than the
      arithmetic.
-5. **Again:** the Clear button, C, Backspace or a right click clears the
-   box. Esc or Q quits.
-
-To start it from a terminal on the desktop instead:
 
 If the window says **No accelerator**, the driver is not loaded. Check with
 `ls -l /dev/snitch_job`, which must show `crw-rw-rw-`.
