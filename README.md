@@ -2,11 +2,8 @@
 
 A RISC-V accelerator inside the FPGA of a Terasic DE1-SoC (Cyclone V 5CSEMA5F31C6), driven from Linux on the board's ARM Cortex-A9.
 
-This repository contains the platform, built with open-source tools: the
-Snitch cluster converted with sv2v and synthesized with Yosys, the board
-around it, the firmware, the Linux driver and the ARM-side programs,
-including the digit demo. Everything needed to rebuild the image the board
-runs.
+This platform is built with open source tool: the Snitch cluster converted with sv2v and synthesized with Yosys, the board
+around it, the firmware, the Linux driver and the ARM-side programs, including the digit demo. Everything needed to rebuild the image the board runs.
 
 ```text
  ARM Cortex-A9, Linux                         FPGA fabric, 18 MHz
@@ -18,10 +15,7 @@ runs.
 └──────────────────────┘                   └──────────────────────────────────┘
 ```
 
-## Running The Demo
-
-This assumes the board is fully set up: the course SD card in the slot, a
-VGA monitor, and a USB keyboard and mouse plugged into the board.
+## Running the Demo
 
 1. **Power on.** The board loads the FPGA image from the SD card, boots
    Linux, loads the accelerator's driver and opens the LXDE desktop on the
@@ -49,14 +43,6 @@ VGA monitor, and a USB keyboard and mouse plugged into the board.
    box. Esc or Q quits.
 
 To start it from a terminal on the desktop instead:
-
-```bash
-python3 /home/ubuntu/demo/digit_demo.py      # --mhz N for an image not at 18 MHz
-```
-
-The desktop session runs as root, so no `sudo` is needed there. The
-"compute on the cluster" time is the cluster's cycle count divided by the
-clock, so `--mhz` must match the loaded FPGA image.
 
 If the window says **No accelerator**, the driver is not loaded. Check with
 `ls -l /dev/snitch_job`, which must show `crw-rw-rw-`.
