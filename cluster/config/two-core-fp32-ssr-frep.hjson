@@ -1,0 +1,148 @@
+// F2: two FP32 cores with SSR and FREP, one hive. Identical to F1 in every
+// other respect; the only change is a second core in the hive.
+//
+// Every configuration built in this project so far -- integer and FP32 alike --
+// has had xssr, xfrep, xdma, xfdotp and xfvec all false. That makes every
+// Snitch build to date a plain RV32IMA(F) core carrying the area cost of a
+// cluster memory system it is structurally unable to use, which is the most
+// likely explanation for the INT8 result where four Snitch cores lost to four
+// Ibex cores on cycles, area, clock and area-efficiency.
+//
+// This config turns on the two features that reduce instruction count in the
+// inner loop, and nothing else:
+//
+//   xssr   stream semantic registers -- reading ft0/ft1 pops the next element
+//          of a configured affine pattern, so explicit loads disappear
+//   xfrep  hardware repetition of FP instructions, so loop control disappears
+//
+// An FP32 GEMM inner loop should go from roughly
+//   lw, lw, fmadd, addi, addi, addi, bnez   (~7 instructions per MAC)
+// to
+//   fmadd                                   (~1 instruction per MAC)
+//
+// xdma stays false: the working set fits in TCDM, so there is nothing to stream
+// from DRAM yet. xf16/xf8/xfvec/xfdotp stay false because the extra formats
+// enlarge the FPU substantially and need the PULP toolchain to emit.
+//
+// Derived from one-core-fp32.hjson. Differences, all deliberate:
+//
+//   dram.address/length          corrected, see below
+//   xssr, xfrep                  true
+//   num_sequencer_instructions   1 -> 16   FREP loop buffer depth
+//   num_fp_outstanding_loads     1 -> 4    SSR streaming depth
+//   num_fp_outstanding_mem       1 -> 4
+//   num_int_outstanding_mem      1 -> 4
+//   ssrs                         line removed entirely, see below
+//
+// The last four match upstream's tested cfg/default.hjson rather than the
+// schema minimums; num_sequencer_instructions: 1 in particular would give FREP
+// a one-instruction loop buffer, enabling the feature and rendering it useless.
+{
+    nr_s1_quadrant: 1,
+    s1_quadrant: {
+        nr_clusters: 1,
+    },
+
+    cluster: {
+        name: "de1_u3_snitch_cluster",
+        boot_addr: 4096, // 0x0000_1000
+        cluster_base_addr: 268435456, // 0x1000_0000
+        cluster_base_offset: 0,
+        cluster_base_hartid: 0,
+        addr_width: 32,
+        data_width: 64,
+        tcdm: {
+            size: 16,
+            banks: 4,
+        },
+        cluster_periph_size: 64,
+        zero_mem_size: 16,
+        dma_data_width: 64,
+        dma_axi_req_fifo_depth: 2,
+        dma_req_fifo_depth: 2,
+        vm_support: false,
+        enable_debug: false,
+        timing: {
+            lat_comp_fp32: 1,
+            lat_comp_fp64: 1,
+            lat_comp_fp16: 1,
+            lat_comp_fp16_alt: 1,
+            lat_comp_fp8: 1,
+            lat_comp_fp8_alt: 1,
+            lat_noncomp: 1,
+            lat_conv: 1,
+            lat_sdotp: 1,
+            fpu_pipe_config: "BEFORE",
+            // Left at NO_LATENCY, matching the board-verified video_fp32 build.
+            // CUT_MST_PORTS would change TCDM latency and move the cycle counts
+            // this experiment exists to compare.
+            narrow_xbar_latency: "NO_LATENCY",
+            wide_xbar_latency: "NO_LATENCY",
+            register_core_req: true,
+            register_core_rsp: true,
+            register_offload_req: true,
+            register_offload_rsp: true,
+        },
+        hives: [
+            {
+                icache: {
+                    size: 4,
+                    sets: 2,
+                    cacheline: 128,
+                },
+                cores: [
+                    { $ref: "#/fp32_core_template" },
+                    { $ref: "#/fp32_core_template" },
+                ],
+            },
+        ],
+    },
+
+    // The cacheable region is derived from this block, at
+    // util/clustergen/cluster.py:373:
+    //
+    //   pma_cfg.add_region_length(PMA.CACHED, cfg['dram']['address'],
+    //                             cfg['dram']['length'], ...)
+    //
+    // one-core-fp32.hjson placed it at 0x8000_0000, which leaves the boot RAM
+    // at 0x1000 outside the cacheable region. Every instruction fetch then
+    // takes the bypass path in snitch_icache.sv:211, one 32-bit word per AXI
+    // transaction, at roughly twelve cycles per instruction. That is the same
+    // defect that invalidated every INT8 result before I14, and it would hide
+    // SSR and FREP completely: they shorten the inner loop, but the bottleneck
+    // would be instruction fetch.
+    dram: {
+        address: 0,
+        length: 8192,
+    },
+
+    fp32_core_template: {
+        isa: "rv32imaf",
+        Xdiv_sqrt: false,
+        xssr: true,
+        xfrep: true,
+        xdma: false,
+        xf16: false,
+        xf16alt: false,
+        xf8: false,
+        xf8alt: false,
+        xfdotp: false,
+        xfvec: false,
+        num_int_outstanding_loads: 1,
+        num_int_outstanding_mem: 4,
+        num_fp_outstanding_loads: 4,
+        num_fp_outstanding_mem: 4,
+        num_sequencer_instructions: 16,
+        num_dtlb_entries: 1,
+        num_itlb_entries: 1,
+        // `ssrs` is deliberately absent so the schema default [{}, {}, {}]
+        // applies, giving three streamers. clustergen/cluster.py:289 reads
+        //
+        //   if not core['xssr'] or 'ssrs' not in core or not len(core['ssrs']):
+        //       core['ssrs'] = []
+        //
+        // so an explicit `ssrs: []` alongside `xssr: true` silently produces a
+        // core with SSR enabled and zero streamers. It builds, fits and runs,
+        // does nothing, and reports no error.
+    },
+}

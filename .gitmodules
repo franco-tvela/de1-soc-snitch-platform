@@ -1,0 +1,4 @@
+[submodule "cluster/upstream/snitch_cluster"]
+	path = cluster/upstream/snitch_cluster
+	url = https://github.com/pulp-platform/snitch_cluster.git
+	ignore = dirty

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=snitch-digits
+Comment=Draw a digit; the ARM and the Snitch cluster both classify it
+Exec=python3 /home/ubuntu/demo/digit_demo.py
+Icon=accessories-calculator
+Terminal=false

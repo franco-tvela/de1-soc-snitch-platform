@@ -1,0 +1,6 @@
+[Unit]
+Description=Save the current time (board has no RTC)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/de1-clock save

@@ -1,0 +1,26 @@
+#!/bin/sh
+# The DE1-SoC has no clock battery and no network, so it boots with whatever
+# date the kernel starts from. This keeps the clock from going backwards:
+#   de1-clock restore   at boot: if the clock is behind the last saved time,
+#                       set it to that time
+#   de1-clock save      every 10 minutes and at shutdown: remember the time
+# The date is still wrong by however long the board was off; set it with
+#   sudo date -s '2026-12-07 15:00'
+# and it is saved from then on. make needs only that it never goes back.
+F=/var/lib/de1-clock
+case "$1" in
+restore)
+    if [ -f "$F" ]; then
+        saved=$(stat -c %Y "$F")
+        [ "$(date +%s)" -lt "$saved" ] && date -s "@$saved" > /dev/null
+    fi
+    ;;
+save)
+    touch "$F"
+    ;;
+*)
+    echo "usage: de1-clock restore|save" >&2
+    exit 2
+    ;;
+esac
+exit 0

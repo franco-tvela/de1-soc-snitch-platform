@@ -1,0 +1,57 @@
+# Generic synthesis of the sv2v output. Multipliers stay as `*` so Quartus
+# maps them to DSP blocks, register files stay arrays so it maps them to
+# MLABs, and the fixed-geometry SRAMs stay black boxes that Quartus fills
+# from rtl/cyclone_sram_primitive.sv.
+read_verilog -lib sv2v/cyclone_sram_bb.v
+read_verilog -defer output/sv2v_f2/de1_f2_sv2v_cluster_quartus.v
+hierarchy -check -top de1_u3_snitch_cluster_wrapper
+synth -top de1_u3_snitch_cluster_wrapper -flatten -noalumacc -run begin:fine
+# The register files (sv2v/snitch_regfile_mlab.sv) stay RAM arrays for Quartus
+# to put in MLABs: per core one integer copy and two FP copies. Every other
+# memory becomes flip-flops. Each array gets a plain name: write_verilog
+# names it by MEMID, which `rename` below does not touch, and Quartus crashes
+# on the escaped hierarchical one.
+select -set regfiles t:$mem_v2 n:*_regfile.gen_copy?*?.mem %i
+select -assert-count 6 @regfiles
+select -assert-count 1 @regfiles n:*gen_core?0?.*i_snitch_regfile.gen_copy?0?.mem %i
+setparam -set MEMID "\regfile_core0_int" @regfiles n:*gen_core?0?.*i_snitch_regfile.gen_copy?0?.mem %i
+select -assert-count 1 @regfiles n:*gen_core?0?.*i_ff_regfile.gen_copy?0?.mem %i
+setparam -set MEMID "\regfile_core0_fp_a" @regfiles n:*gen_core?0?.*i_ff_regfile.gen_copy?0?.mem %i
+select -assert-count 1 @regfiles n:*gen_core?0?.*i_ff_regfile.gen_copy?1?.mem %i
+setparam -set MEMID "\regfile_core0_fp_b" @regfiles n:*gen_core?0?.*i_ff_regfile.gen_copy?1?.mem %i
+select -assert-count 1 @regfiles n:*gen_core?1?.*i_snitch_regfile.gen_copy?0?.mem %i
+setparam -set MEMID "\regfile_core1_int" @regfiles n:*gen_core?1?.*i_snitch_regfile.gen_copy?0?.mem %i
+select -assert-count 1 @regfiles n:*gen_core?1?.*i_ff_regfile.gen_copy?0?.mem %i
+setparam -set MEMID "\regfile_core1_fp_a" @regfiles n:*gen_core?1?.*i_ff_regfile.gen_copy?0?.mem %i
+select -assert-count 1 @regfiles n:*gen_core?1?.*i_ff_regfile.gen_copy?1?.mem %i
+setparam -set MEMID "\regfile_core1_fp_b" @regfiles n:*gen_core?1?.*i_ff_regfile.gen_copy?1?.mem %i
+memory_map @regfiles %n
+opt -full
+# Real multipliers (FMA mantissa 24x24, RV32M 33x33) stay as `*`. Narrow
+# ones are index arithmetic times a constant and go to gates like the rest.
+select -set realmul t:$mul r:A_WIDTH>=16 %i r:B_WIDTH>=16 %i
+select -list @realmul
+techmap @realmul %n
+# Mapping the constant multipliers leaves $fa cells behind. Once only the
+# real multipliers are left as $mul, one more pass maps everything else.
+techmap t:$mul %n
+opt -fast
+opt_clean -purge
+# Logic minimization. Without it Quartus receives an unoptimized gate network
+# and needs about 4,600 more ALMs for the cluster. build_f2.sh adds
+# `-exe $YOSYS_ABC` when the abc binary is not where Yosys expects it.
+abc -g AND,NAND,OR,NOR,XOR,XNOR,ANDNOT,ORNOT,MUX
+opt_clean -purge
+stat
+# Fail if any internal cell other than the kept multipliers and the six
+# register file arrays survived.
+select -assert-none t:$* t:$_* %d t:$mul %d t:$mem_v2 %d
+select -assert-count 6 t:$mem_v2
+# Quartus Lite 25.1 crashes on Yosys's escaped hierarchical names
+# (Internal Error: SGN sgn_utility.cpp:4893), so every internal name is
+# replaced by a plain enumerated one. Ports keep their names.
+rename -hide w:* i:* o:* %u %d
+rename -hide c:*
+rename -enumerate -pattern n_%_ w:* i:* o:* %u %d
+rename -enumerate -pattern c_%_ c:*
+write_verilog -noattr output/sv2v_f2/de1_f2_yosys_cluster_quartus.v

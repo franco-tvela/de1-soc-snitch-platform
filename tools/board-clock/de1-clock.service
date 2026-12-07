@@ -1,0 +1,15 @@
+[Unit]
+Description=Restore the clock to the last saved time (board has no RTC)
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=sysinit.target time-sync.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/de1-clock restore
+ExecStop=/usr/local/sbin/de1-clock save
+
+[Install]
+WantedBy=sysinit.target
