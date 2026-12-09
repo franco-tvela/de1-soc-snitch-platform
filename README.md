@@ -43,9 +43,16 @@ around it, the firmware, the Linux driver and the ARM-side programs, including t
 If the window says **No accelerator**, the driver is not loaded. Check with
 `ls -l /dev/snitch_job`, which must show `crw-rw-rw-`.
 
+## Building It
+
+[BUILD.md](BUILD.md) covers everything from zero: the tools, the cluster
+netlist, the FPGA image, the firmware, the driver, the SD card, and cloning
+a card for a second board.
+
 ## Layout
 
 ```text
+BUILD.md                how to build and set up everything, from zero
 DE1_SOC_Linux_FB.*      Quartus project (top level, pins, timing, settings)
 combined_system.qsys    Platform Designer system: HPS, bridges, cluster, video
 ip/  rtl/               board-side hardware around the cluster
